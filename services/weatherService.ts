@@ -1,7 +1,3 @@
-// Service untuk mengambil data dari External API (Open-Meteo) dan
-// memasukkannya ke dalam object yang mengikuti Interface WeatherInfo.
-// Menggabungkan: fetch (pre-built async), delay (custom async),
-// Promise.reject/resolve, dan mapping JSON -> Interface.
 
 import { GeoResponse, ForecastResponse, WeatherInfo } from "@/types/api";
 import { delay } from "@/utils/delay";

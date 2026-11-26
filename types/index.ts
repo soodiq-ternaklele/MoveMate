@@ -29,6 +29,18 @@ export interface AuthResponse {
   message: string;
 }
 
+/* --- Modul 4: cloud mission (tabel Supabase `missions`) ---------------- */
+export type MissionStatus = "pending" | "completed";
+
+export interface Mission {
+  id: string;
+  user_id: string;
+  title: string;
+  reward_points: number;
+  status: MissionStatus;
+  created_at: string;
+}
+
 export interface Vehicle {
   id: string;
   name: VehicleType;

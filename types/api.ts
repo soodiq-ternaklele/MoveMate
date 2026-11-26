@@ -1,8 +1,6 @@
-// Interface untuk response mentah (raw JSON) dari External API Open-Meteo.
-// Nama field disamakan dengan response server agar mapping-nya jelas.
+
 // Dokumentasi: https://open-meteo.com/en/docs
 
-// Hasil pencarian kota (geocoding)
 export interface GeoResult {
   id: number;
   name: string;
@@ -16,7 +14,6 @@ export interface GeoResponse {
   results?: GeoResult[];
 }
 
-// Data cuaca saat ini dari API forecast
 export interface CurrentWeather {
   time: string;
   temperature_2m: number;
@@ -29,8 +26,7 @@ export interface ForecastResponse {
   current?: CurrentWeather;
 }
 
-// Object aplikasi: hasil mapping JSON dari External API
-// dimasukkan ke dalam object yang mengikuti Interface ini.
+// Object aplikasi: mapping JSON dari External API
 export interface WeatherInfo {
   city: string;
   region: string;

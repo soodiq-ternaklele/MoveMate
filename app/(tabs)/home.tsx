@@ -87,6 +87,23 @@ export default function Home() {
         </Pressable>
       </View>
 
+      {/* Modul 4: Papan misi cloud (Supabase + RLS) */}
+      <Pressable
+        onPress={() => router.push("/missions")}
+        style={[common.card, { marginTop: 16, borderColor: colors.primary, borderWidth: 1 }]}
+      >
+        <View style={styles.row}>
+          <View style={{ backgroundColor: colors.softBlue, padding: 12, borderRadius: 13 }}>
+            <Ionicons name="cloud-outline" size={24} color={colors.primary} />
+          </View>
+          <View style={{ marginLeft: 13, flex: 1 }}>
+            <Text style={{ fontWeight: "800" }}>Papan Misi Cloud</Text>
+            <Text style={styles.small}>CRUD PostgreSQL + proteksi RLS antar akun</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </View>
+      </Pressable>
+
       {/* Cuaca hari pindahan (fetch External API - Modul 3) */}
       <WeatherCard />
 

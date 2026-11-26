@@ -1,16 +1,17 @@
 import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { common, colors, styles } from "@/constants/styles";
 import { useAuth } from "@/context/AuthContext";
 
 export default function Profile() {
-  const { user, logout } = useAuth();
+  const { user, signOut, isConfigured } = useAuth();
 
   const keluar = async () => {
     if (Platform.OS === "web") {
       const confirmed = window.confirm("Yakin ingin keluar dari akun?");
       if (confirmed) {
-        await logout();
+        await signOut(); // menghapus sesi cloud + token di SecureStore
         router.replace("/login");
       }
     } else {
@@ -20,7 +21,7 @@ export default function Profile() {
           text: "Logout",
           style: "destructive",
           onPress: async () => {
-            await logout();
+            await signOut();
             router.replace("/login");
           },
         },
@@ -52,7 +53,29 @@ export default function Profile() {
         </Text>
         <Text style={styles.small}>{user?.email || "-"}</Text>
         <Text style={styles.small}>{user?.phone || "-"}</Text>
+        <Text style={[styles.small, { marginTop: 8, color: isConfigured ? colors.success : colors.warning }]}>
+          {isConfigured ? "● Supabase Auth & RLS aktif" : "● Mode simulasi (lokal)"}
+        </Text>
       </View>
+
+      {/* Modul 4: demo Codelab 1 & 5 */}
+      <Pressable onPress={() => router.push("/secure-vault")} style={[common.card, styles.row]}>
+        <Text style={{ fontSize: 22 }}>🔐</Text>
+        <View style={{ marginLeft: 12, flex: 1 }}>
+          <Text style={{ fontWeight: "800" }}>Brankas Terenkripsi</Text>
+          <Text style={styles.small}>Simpan / muat / hapus token via SecureStore</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      </Pressable>
+
+      <Pressable onPress={() => router.push("/missions")} style={[common.card, styles.row]}>
+        <Text style={{ fontSize: 22 }}>☁️</Text>
+        <View style={{ marginLeft: 12, flex: 1 }}>
+          <Text style={{ fontWeight: "800" }}>Papan Misi Cloud</Text>
+          <Text style={styles.small}>CRUD Supabase + Row Level Security</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      </Pressable>
 
       {[
         ["person-outline", "Data Profil", "Informasi akun yang sedang aktif"],
