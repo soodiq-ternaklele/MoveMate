@@ -1,67 +1,258 @@
+
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
+import * as Haptics from "expo-haptics";
+
 import { common, colors, styles } from "@/constants/styles";
 import { itemOptions, vehicles } from "@/data/mock";
 import { Item, VehicleType } from "@/types";
+import MapPicker, { type MapPoint } from "@/components/mapPicker";
+
+type MapTarget = "pickup" | "destination";
+type PickerMode = "date" | "time";
+
+const WebInput: any = "input";
+
+function getInitialSchedule() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(9, 0, 0, 0);
+  return date;
+}
+
+function formatSchedule(date: Date) {
+  const dateLabel = date.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+
+  return `${dateLabel} • ${hours}:${minutes}`;
+}
+
+function formatDateInput(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function formatTimeInput(date: Date) {
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+
+  return `${hours}:${minutes}`;
+}
+
+function hapticSelection() {
+  void Haptics.selectionAsync().catch(() => {});
+}
 
 export default function Pesan() {
-  const [pickup,setPickup]=useState("Kos Biru, Jl. Soekarno Hatta");
-  const [destination,setDestination]=useState("Perumahan Araya");
-  const [vehicle,setVehicle]=useState<VehicleType>("Pickup");
-  const [date,setDate]=useState("Sabtu, 10 Oktober 2026 • 09:00");
-  const [items,setItems]=useState<Item[]>(itemOptions.map(x=>({...x})));
+  const [pickup, setPickup] = useState<MapPoint | null>(null);
+  const [destination, setDestination] = useState<MapPoint | null>(null);
 
-  const totalItems = items.reduce((sum,item)=>sum+item.quantity,0);
-  const selected = vehicles.find(v=>v.name===vehicle)!;
-  const total = useMemo(()=>selected.price + Math.max(0,totalItems-5)*5000, [selected,totalItems]);
+  const [vehicle, setVehicle] = useState<VehicleType>("Pickup");
+  const [schedule, setSchedule] = useState<Date>(getInitialSchedule);
 
-  const changeQty=(id:string,delta:number)=>{
-    setItems(prev=>prev.map(item=>item.id===id ? {...item,quantity:Math.max(0,item.quantity+delta)} : item));
-  };
+  const [items, setItems] = useState<Item[]>(
+    itemOptions.map((item) => ({ ...item }))
+  );
+
+  const [mapVisible, setMapVisible] = useState(false);
+  const [mapTarget, setMapTarget] = useState<MapTarget>("pickup");
+
+  const [pickerMode, setPickerMode] = useState<PickerMode | null>(null);
+
+  const totalItems = items.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const selected = vehicles.find((v) => v.name === vehicle)!;
+
+  const total = useMemo(
+    () => selected.price + Math.max(0, totalItems - 5) * 5000,
+    [selected, totalItems]
+  );
+
   const openingRef = useRef(false);
+
   const [openingCheckout, setOpeningCheckout] = useState(false);
   const [formError, setFormError] = useState("");
+
+  const openMap = (target: MapTarget) => {
+    hapticSelection();
+    setMapTarget(target);
+    setMapVisible(true);
+  };
+
+  const confirmMapLocation = (point: MapPoint) => {
+    if (mapTarget === "pickup") {
+      setPickup(point);
+    } else {
+      setDestination(point);
+    }
+
+    setMapVisible(false);
+    setFormError("");
+    hapticSelection();
+  };
+
+  const changeQty = (id: string, delta: number) => {
+    setItems((previous) =>
+      previous.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              quantity: Math.max(0, item.quantity + delta),
+            }
+          : item
+      )
+    );
+
+    hapticSelection();
+  };
+
+  const handleNativePickerChange = (
+    event: DateTimePickerEvent,
+    selectedDate?: Date
+  ) => {
+    if (event.type === "dismissed") {
+      setPickerMode(null);
+      return;
+    }
+
+    if (selectedDate && pickerMode) {
+      setSchedule((current) => {
+        if (pickerMode === "date") {
+          return new Date(
+            selectedDate.getFullYear(),
+            selectedDate.getMonth(),
+            selectedDate.getDate(),
+            current.getHours(),
+            current.getMinutes()
+          );
+        }
+
+        return new Date(
+          current.getFullYear(),
+          current.getMonth(),
+          current.getDate(),
+          selectedDate.getHours(),
+          selectedDate.getMinutes()
+        );
+      });
+    }
+
+    if (Platform.OS === "android") {
+      setPickerMode(null);
+    }
+  };
+
+  const changeWebDate = (value: string) => {
+    if (!value) return;
+
+    const [year, month, day] = value.split("-").map(Number);
+
+    if (!year || !month || !day) return;
+
+    setSchedule(
+      (current) =>
+        new Date(
+          year,
+          month - 1,
+          day,
+          current.getHours(),
+          current.getMinutes()
+        )
+    );
+  };
+
+  const changeWebTime = (value: string) => {
+    if (!value) return;
+
+    const [hours, minutes] = value.split(":").map(Number);
+
+    if (Number.isNaN(hours) || Number.isNaN(minutes)) return;
+
+    setSchedule(
+      (current) =>
+        new Date(
+          current.getFullYear(),
+          current.getMonth(),
+          current.getDate(),
+          hours,
+          minutes
+        )
+    );
+  };
 
   const submit = () => {
     if (openingRef.current) return;
 
-    // Validasi memakai banner inline (bukan Alert) agar pesannya
-    // juga muncul saat aplikasi dijalankan di web/browser.
-    if (!pickup.trim() || !destination.trim() || totalItems === 0) {
+    if (!pickup || !destination || totalItems === 0) {
       setFormError(
-        "Lengkapi pesanan: isi lokasi penjemputan, tujuan, dan minimal 1 barang."
+        "Pilih lokasi penjemputan, lokasi tujuan, dan minimal 1 barang."
+      );
+
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Error
+      ).catch(() => {});
+
+      return;
+    }
+
+    if (schedule.getTime() <= Date.now()) {
+      setFormError(
+        "Jadwal pindahan harus menggunakan tanggal dan waktu mendatang."
       );
       return;
     }
 
-    if (!date.trim()) {
-      setFormError("Masukkan jadwal pindahan terlebih dahulu.");
-      return;
-    }
-
     setFormError("");
+
     openingRef.current = true;
     setOpeningCheckout(true);
+
+    hapticSelection();
 
     try {
       router.push({
         pathname: "/checkout",
         params: {
-          pickup: pickup.trim(),
-          destination: destination.trim(),
+          pickup: pickup.address,
+          destination: destination.address,
           vehicle,
           total: String(total),
-          date: date.trim(),
+          date: formatSchedule(schedule),
           items: String(totalItems),
         },
       });
     } catch (error) {
-      Alert.alert("Gagal membuka pembayaran", "Silakan coba kembali.");
+      setFormError("Gagal membuka pembayaran. Silakan coba kembali.");
+      Alert.alert(
+        "Gagal membuka pembayaran",
+        "Silakan coba kembali."
+      );
     } finally {
-      // Jaga-jaga: reset tombol agar tidak terkunci selamanya
-      // bila navigasi gagal dibuka secara diam-diam.
       setTimeout(() => {
         openingRef.current = false;
         setOpeningCheckout(false);
@@ -69,79 +260,445 @@ export default function Pesan() {
     }
   };
 
-  return <ScrollView style={common.screen} contentContainerStyle={common.content}>
-    <Text style={common.title}>Pesan Pindahan</Text>
-    <Text style={common.subtitle}>Atur detail pindahanmu dalam satu layar.</Text>
-
-    <Text style={[styles.sectionTitle,{marginTop:22}]}>1. Lokasi</Text>
-    <View style={common.card}>
-      <Text style={{fontWeight:"800"}}>📍 Pickup</Text>
-      <TextInput style={common.input} value={pickup} onChangeText={setPickup}/>
-      <Text style={{fontWeight:"800",marginTop:14}}>🎯 Tujuan</Text>
-      <TextInput style={common.input} value={destination} onChangeText={setDestination}/>
-      <Pressable style={{marginTop:12,flexDirection:"row",alignItems:"center"}} onPress={()=>Alert.alert("Map demo","Pada versi tugas ini map dibuat sebagai simulasi. Integrasi Google Maps dapat ditambahkan pada modul berikutnya.")}>
-        <Ionicons name="map-outline" size={20} color={colors.primary}/>
-        <Text style={{color:colors.primary,fontWeight:"800",marginLeft:7}}>Pilih dari Map</Text>
-      </Pressable>
-    </View>
-
-    <Text style={styles.sectionTitle}>2. Kendaraan</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      {vehicles.map(v=><Pressable key={v.id} onPress={()=>setVehicle(v.name)} style={[common.card,{width:145,marginRight:10,borderColor:vehicle===v.name?colors.primary:colors.border,borderWidth:vehicle===v.name?2:1}]}>
-        <Ionicons name={v.icon as any} size={27} color={colors.primary}/>
-        <Text style={{fontWeight:"900",marginTop:8}}>{v.name}</Text>
-        <Text style={styles.small}>{v.capacity}</Text>
-        <Text style={{fontWeight:"800",marginTop:6}}>Rp{v.price.toLocaleString("id-ID")}</Text>
-      </Pressable>)}
-    </ScrollView>
-
-    <Text style={styles.sectionTitle}>3. Barang</Text>
-    <View style={common.card}>
-      {items.map(item=><View key={item.id} style={[styles.between,{paddingVertical:9,borderBottomWidth:1,borderBottomColor:"#F1F5F9"}]}>
-        <View><Text style={{fontWeight:"700"}}>{item.name}</Text><Text style={styles.small}>Jumlah: {item.quantity}</Text></View>
-        <View style={styles.row}>
-          <Pressable onPress={()=>changeQty(item.id,-1)} style={{padding:8}}><Ionicons name="remove-circle-outline" size={25} color={colors.primary}/></Pressable>
-          <Text style={{fontWeight:"900",width:25,textAlign:"center"}}>{item.quantity}</Text>
-          <Pressable onPress={()=>changeQty(item.id,1)} style={{padding:8}}><Ionicons name="add-circle-outline" size={25} color={colors.primary}/></Pressable>
-        </View>
-      </View>)}
-    </View>
-
-    <Text style={styles.sectionTitle}>4. Jadwal</Text>
-    <TextInput style={common.input} value={date} onChangeText={setDate}/>
-
-    <View style={[common.card,{backgroundColor:colors.softBlue,marginTop:18}]}>
-      <View style={styles.between}><Text style={{fontWeight:"700"}}>Total barang</Text><Text style={{fontWeight:"900"}}>{totalItems} item</Text></View>
-      <View style={[styles.between,{marginTop:8}]}><Text style={{fontWeight:"700"}}>Estimasi biaya</Text><Text style={[styles.price,{color:colors.primary}]}>Rp{total.toLocaleString("id-ID")}</Text></View>
-    </View>
-    
-    
-    {formError !== "" && (
-      <View
-        style={{
-          backgroundColor: "#FEF2F2",
-          borderRadius: 12,
-          padding: 14,
-          marginBottom: 10,
-        }}
+  return (
+    <>
+      <ScrollView
+        style={common.screen}
+        contentContainerStyle={common.content}
       >
-        <Text style={{ color: colors.danger, fontWeight: "700" }}>
-          ⚠️ {formError}
+        <Text style={common.title}>Pesan Pindahan</Text>
+
+        <Text style={common.subtitle}>
+          Atur detail pindahanmu dalam satu layar.
         </Text>
-      </View>
-    )}
 
-<Pressable
-  style={common.button}
-  onPress={submit}
-  disabled={openingCheckout}
->
-  <Text style={common.buttonText}>
-    {openingCheckout
-      ? "Membuka Checkout..."
-      : "Lanjut ke Pembayaran"}
-  </Text>
-</Pressable>
+        {/* 1. LOKASI */}
+        <Text style={[styles.sectionTitle, { marginTop: 22 }]}>
+          1. Lokasi Penjemputan & Tujuan
+        </Text>
 
-  </ScrollView>;
+        <View style={common.card}>
+          <Text style={{ fontWeight: "900" }}>
+            📍 Lokasi Penjemputan
+          </Text>
+
+          <Pressable
+            onPress={() => openMap("pickup")}
+            style={{
+              borderWidth: 1,
+              borderColor: pickup ? colors.primary : colors.border,
+              borderRadius: 12,
+              padding: 14,
+              marginTop: 10,
+              flexDirection: "row",
+              alignItems: "center",
+            }}
+          >
+            <Ionicons
+              name="location"
+              size={24}
+              color={colors.primary}
+            />
+
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={{ fontWeight: "800" }}>
+                {pickup?.address || "Pilih lokasi penjemputan"}
+              </Text>
+
+              <Text style={styles.small}>
+                {pickup
+                  ? "Lokasi berhasil dipilih"
+                  : "Ketuk untuk membuka Google Maps"}
+              </Text>
+            </View>
+
+            <Ionicons
+              name="map-outline"
+              size={22}
+              color={colors.primary}
+            />
+          </Pressable>
+
+          <Text style={{ fontWeight: "900", marginTop: 22 }}>
+            🎯 Lokasi Tujuan
+          </Text>
+
+          <Pressable
+            onPress={() => openMap("destination")}
+            style={{
+              borderWidth: 1,
+              borderColor: destination
+                ? colors.primary
+                : colors.border,
+              borderRadius: 12,
+              padding: 14,
+              marginTop: 10,
+              flexDirection: "row",
+              alignItems: "center",
+            }}
+          >
+            <Ionicons
+              name="navigate"
+              size={24}
+              color={colors.primary}
+            />
+
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={{ fontWeight: "800" }}>
+                {destination?.address || "Pilih lokasi tujuan"}
+              </Text>
+
+              <Text style={styles.small}>
+                {destination
+                  ? "Lokasi berhasil dipilih"
+                  : "Ketuk untuk membuka Google Maps"}
+              </Text>
+            </View>
+
+            <Ionicons
+              name="map-outline"
+              size={22}
+              color={colors.primary}
+            />
+          </Pressable>
+        </View>
+
+        {/* 2. KENDARAAN */}
+        <Text style={styles.sectionTitle}>2. Kendaraan</Text>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {vehicles.map((v) => (
+            <Pressable
+              key={v.id}
+              onPress={() => {
+                setVehicle(v.name);
+                hapticSelection();
+              }}
+              style={[
+                common.card,
+                {
+                  width: 145,
+                  marginRight: 10,
+                  borderColor:
+                    vehicle === v.name
+                      ? colors.primary
+                      : colors.border,
+                  borderWidth: vehicle === v.name ? 2 : 1,
+                },
+              ]}
+            >
+              <Ionicons
+                name={v.icon as any}
+                size={27}
+                color={colors.primary}
+              />
+
+              <Text style={{ fontWeight: "900", marginTop: 8 }}>
+                {v.name}
+              </Text>
+
+              <Text style={styles.small}>{v.capacity}</Text>
+
+              <Text style={{ fontWeight: "800", marginTop: 6 }}>
+                Rp{v.price.toLocaleString("id-ID")}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        {/* 3. BARANG */}
+        <Text style={styles.sectionTitle}>3. Barang</Text>
+
+        <View style={common.card}>
+          {items.map((item) => (
+            <View
+              key={item.id}
+              style={[
+                styles.between,
+                {
+                  paddingVertical: 9,
+                  borderBottomWidth: 1,
+                  borderBottomColor: "#F1F5F9",
+                },
+              ]}
+            >
+              <View>
+                <Text style={{ fontWeight: "700" }}>
+                  {item.name}
+                </Text>
+
+                <Text style={styles.small}>
+                  Jumlah: {item.quantity}
+                </Text>
+              </View>
+
+              <View style={styles.row}>
+                <Pressable
+                  onPress={() => changeQty(item.id, -1)}
+                  style={{ padding: 8 }}
+                >
+                  <Ionicons
+                    name="remove-circle-outline"
+                    size={25}
+                    color={colors.primary}
+                  />
+                </Pressable>
+
+                <Text
+                  style={{
+                    fontWeight: "900",
+                    width: 25,
+                    textAlign: "center",
+                  }}
+                >
+                  {item.quantity}
+                </Text>
+
+                <Pressable
+                  onPress={() => changeQty(item.id, 1)}
+                  style={{ padding: 8 }}
+                >
+                  <Ionicons
+                    name="add-circle-outline"
+                    size={25}
+                    color={colors.primary}
+                  />
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* 4. JADWAL */}
+        <Text style={styles.sectionTitle}>4. Jadwal Pindahan</Text>
+
+        <View style={common.card}>
+          <Text style={{ fontWeight: "900", marginBottom: 12 }}>
+            Pilih tanggal dan waktu
+          </Text>
+
+          {Platform.OS === "web" ? (
+            <View style={{ gap: 14 }}>
+              <View>
+                <Text style={styles.small}>Tanggal pindahan</Text>
+
+                <WebInput
+                  type="date"
+                  value={formatDateInput(schedule)}
+                  min={formatDateInput(new Date())}
+                  onChange={(event: any) =>
+                    changeWebDate(event.target.value)
+                  }
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    border: `1px solid ${colors.border}`,
+                    borderRadius: 10,
+                    padding: 12,
+                    fontSize: 15,
+                    marginTop: 6,
+                  }}
+                />
+              </View>
+
+              <View>
+                <Text style={styles.small}>Jam pindahan</Text>
+
+                <WebInput
+                  type="time"
+                  value={formatTimeInput(schedule)}
+                  step="900"
+                  onChange={(event: any) =>
+                    changeWebTime(event.target.value)
+                  }
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    border: `1px solid ${colors.border}`,
+                    borderRadius: 10,
+                    padding: 12,
+                    fontSize: 15,
+                    marginTop: 6,
+                  }}
+                />
+              </View>
+            </View>
+          ) : (
+            <>
+              <View style={styles.row}>
+                <Pressable
+                  onPress={() => {
+                    hapticSelection();
+                    setPickerMode("date");
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: 13,
+                    backgroundColor: colors.softBlue,
+                    borderRadius: 12,
+                  }}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+
+                  <Text style={styles.small}>Tanggal</Text>
+
+                  <Text style={{ fontWeight: "900", marginTop: 4 }}>
+                    {schedule.toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    hapticSelection();
+                    setPickerMode("time");
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: 13,
+                    backgroundColor: colors.softBlue,
+                    borderRadius: 12,
+                  }}
+                >
+                  <Ionicons
+                    name="time-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+
+                  <Text style={styles.small}>Waktu</Text>
+
+                  <Text style={{ fontWeight: "900", marginTop: 4 }}>
+                    {formatTimeInput(schedule)}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {pickerMode && (
+                <View style={{ marginTop: 12 }}>
+                  <DateTimePicker
+                    value={schedule}
+                    mode={pickerMode}
+                    display={
+                      Platform.OS === "ios" ? "spinner" : "default"
+                    }
+                    minimumDate={
+                      pickerMode === "date" ? new Date() : undefined
+                    }
+                    onChange={handleNativePickerChange}
+                  />
+
+                  {Platform.OS === "ios" && (
+                    <Pressable
+                      onPress={() => setPickerMode(null)}
+                      style={[
+                        common.button,
+                        { marginTop: 10, padding: 12 },
+                      ]}
+                    >
+                      <Text style={common.buttonText}>Selesai</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </>
+          )}
+
+          <View
+            style={{
+              backgroundColor: colors.softGreen,
+              padding: 12,
+              borderRadius: 10,
+              marginTop: 14,
+            }}
+          >
+            <Text style={{ fontWeight: "800" }}>
+              Jadwal terpilih
+            </Text>
+
+            <Text style={{ marginTop: 5 }}>
+              {formatSchedule(schedule)}
+            </Text>
+          </View>
+        </View>
+
+        {/* 5. ESTIMASI */}
+        <View
+          style={[
+            common.card,
+            { backgroundColor: colors.softBlue, marginTop: 18 },
+          ]}
+        >
+          <View style={styles.between}>
+            <Text style={{ fontWeight: "700" }}>Total barang</Text>
+
+            <Text style={{ fontWeight: "900" }}>
+              {totalItems} item
+            </Text>
+          </View>
+
+          <View style={[styles.between, { marginTop: 8 }]}>
+            <Text style={{ fontWeight: "700" }}>
+              Estimasi biaya
+            </Text>
+
+            <Text style={[styles.price, { color: colors.primary }]}>
+              Rp{total.toLocaleString("id-ID")}
+            </Text>
+          </View>
+        </View>
+
+        {formError !== "" && (
+          <View
+            style={{
+              backgroundColor: "#FEF2F2",
+              borderRadius: 12,
+              padding: 14,
+              marginBottom: 10,
+            }}
+          >
+            <Text style={{ color: colors.danger, fontWeight: "700" }}>
+              ⚠️ {formError}
+            </Text>
+          </View>
+        )}
+
+        <Pressable
+          style={[
+            common.button,
+            { opacity: openingCheckout ? 0.6 : 1 },
+          ]}
+          onPress={submit}
+          disabled={openingCheckout}
+        >
+          <Text style={common.buttonText}>
+            {openingCheckout
+              ? "Membuka Checkout..."
+              : "Lanjut ke Pembayaran"}
+          </Text>
+        </Pressable>
+      </ScrollView>
+
+      <MapPicker
+        visible={mapVisible}
+        title={
+          mapTarget === "pickup"
+            ? "Pilih Lokasi Penjemputan"
+            : "Pilih Lokasi Tujuan"
+        }
+        initialPoint={
+          mapTarget === "pickup" ? pickup : destination
+        }
+        onClose={() => setMapVisible(false)}
+        onConfirm={confirmMapLocation}
+      />
+    </>
+  );
 }

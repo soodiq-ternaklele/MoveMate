@@ -11,7 +11,8 @@
       "expo-secure-store",
       "expo-sqlite",
       "expo-location",
-      "expo-image-picker"
+      "expo-image-picker",
+      "@react-native-community/datetimepicker"
     ],
     "android": {
       "package": "com.movemate.app"

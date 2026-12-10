@@ -1,7 +1,22 @@
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+
+import * as Notifications from "expo-notifications";
+import * as Haptics from "expo-haptics";
+import { Platform } from "react-native";
+
 import { MoveOrder, OrderStatus } from "@/types";
 import { useAuth } from "@/context/AuthContext";
+
+// ==========================================
+// 1. DEMO ORDERS
+// ==========================================
 
 const DEMO_ORDERS: MoveOrder[] = [
   {
@@ -17,7 +32,9 @@ const DEMO_ORDERS: MoveOrder[] = [
     payment: "QRIS",
     status: "Dalam Perjalanan",
     userEmail: "demo@movemate.id",
-    createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+    createdAt: new Date(
+      Date.now() - 3600000 * 2
+    ).toISOString(),
   },
   {
     id: "MM-000",
@@ -33,13 +50,130 @@ const DEMO_ORDERS: MoveOrder[] = [
     status: "Selesai",
     rating: 5,
     userEmail: "demo@movemate.id",
-    createdAt: new Date(Date.now() - 86400000 * 24).toISOString(),
+    createdAt: new Date(
+      Date.now() - 86400000 * 24
+    ).toISOString(),
   },
 ];
+
+// ==========================================
+// 2. NOTIFICATION FUNCTIONS
+// ==========================================
+
+async function saveUserNotification(
+  email: string,
+  title: string,
+  message: string
+) {
+  const key = `movemate_notif_${email
+    .trim()
+    .toLowerCase()}`;
+
+  const stored = await AsyncStorage.getItem(key);
+
+  let notifications: any[] = [];
+
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
+      notifications = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      notifications = [];
+    }
+  }
+
+  const newNotification = {
+    id: String(Date.now()),
+    title,
+    text: message,
+    time: "Baru saja",
+    userEmail: email,
+  };
+
+  await AsyncStorage.setItem(
+    key,
+    JSON.stringify(
+      [newNotification, ...notifications].slice(0, 50)
+    )
+  );
+}
+
+async function showDeviceNotification(
+  title: string,
+  body: string,
+  orderId: string
+): Promise<void> {
+  // Notifikasi perangkat tidak dijalankan di Web.
+  if (Platform.OS === "web") return;
+
+  try {
+    const currentPermission =
+      await Notifications.getPermissionsAsync();
+
+    let status = currentPermission.status;
+
+    if (status !== "granted") {
+      const requested =
+        await Notifications.requestPermissionsAsync();
+
+      status = requested.status;
+    }
+
+    if (status !== "granted") {
+      console.warn("Izin notifikasi tidak diberikan.");
+      return;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+        data: { orderId },
+      },
+      trigger: null,
+    });
+  } catch (error) {
+    // Kegagalan notifikasi tidak boleh membatalkan pesanan.
+    console.error(
+      "Device notification error:",
+      error
+    );
+  }
+}
+
+async function successHaptic() {
+  if (Platform.OS === "web") return;
+
+  try {
+    await Haptics.notificationAsync(
+      Haptics.NotificationFeedbackType.Success
+    );
+  } catch (error) {
+    console.warn("Haptic feedback gagal:", error);
+  }
+}
+
+async function warningHaptic() {
+  if (Platform.OS === "web") return;
+
+  try {
+    await Haptics.notificationAsync(
+      Haptics.NotificationFeedbackType.Warning
+    );
+  } catch (error) {
+    console.warn("Haptic feedback gagal:", error);
+  }
+}
+
+// ==========================================
+// 3. ORDER CONTEXT TYPE
+// ==========================================
 
 interface OrderContextType {
   orders: MoveOrder[];
   loading: boolean;
+
   addOrder: (orderData: {
     pickup: string;
     destination: string;
@@ -49,56 +183,96 @@ interface OrderContextType {
     total: number;
     payment: "QRIS" | "Transfer";
   }) => Promise<MoveOrder>;
+
   updateOrderStatus: (
     orderId: string,
     status: OrderStatus,
     rating?: number,
     review?: string
   ) => Promise<void>;
-  getOrderById: (orderId: string) => MoveOrder | undefined;
+
+  getOrderById: (
+    orderId: string
+  ) => MoveOrder | undefined;
+
   refreshOrders: () => Promise<void>;
 }
 
-const OrderContext = createContext<OrderContextType | undefined>(undefined);
+// ==========================================
+// 4. CREATE CONTEXT
+// ==========================================
 
-export function OrderProvider({ children }: { children: React.ReactNode }) {
+const OrderContext = createContext<
+  OrderContextType | undefined
+>(undefined);
+
+// ==========================================
+// 5. ORDER PROVIDER
+// ==========================================
+
+export function OrderProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { user } = useAuth();
+
   const [orders, setOrders] = useState<MoveOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // 5.1 STORAGE KEY
+
   const getStorageKey = (email?: string) => {
     if (!email) return null;
-    return `movemate_orders_${email.trim().toLowerCase()}`;
+
+    return `movemate_orders_${email
+      .trim()
+      .toLowerCase()}`;
   };
 
-  const loadOrders = async () => {
-    if (!user || !user.email) {
+  // 5.2 LOAD ORDERS
+
+  const loadOrders = async (): Promise<void> => {
+    if (!user?.email) {
       setOrders([]);
       setLoading(false);
       return;
     }
 
     setLoading(true);
+
     try {
       const key = getStorageKey(user.email);
+
       if (!key) return;
 
       const stored = await AsyncStorage.getItem(key);
+
       if (stored) {
-        setOrders(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+
+        setOrders(
+          Array.isArray(parsed) ? parsed : []
+        );
+      } else if (
+        user.email.toLowerCase() === "demo@movemate.id"
+      ) {
+        await AsyncStorage.setItem(
+          key,
+          JSON.stringify(DEMO_ORDERS)
+        );
+
+        setOrders(DEMO_ORDERS);
       } else {
-        // If demo user and no orders stored yet, seed default orders
-        if (user.email.toLowerCase() === "demo@movemate.id") {
-          await AsyncStorage.setItem(key, JSON.stringify(DEMO_ORDERS));
-          setOrders(DEMO_ORDERS);
-        } else {
-          // Brand new account starts with empty orders list
-          setOrders([]);
-          await AsyncStorage.setItem(key, JSON.stringify([]));
-        }
+        setOrders([]);
+
+        await AsyncStorage.setItem(
+          key,
+          JSON.stringify([])
+        );
       }
-    } catch (e) {
-      console.error("Failed to load user orders:", e);
+    } catch (error) {
+      console.error("Failed to load orders:", error);
     } finally {
       setLoading(false);
     }
@@ -107,6 +281,10 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     loadOrders();
   }, [user?.email]);
+
+  // ==========================================
+  // 6. ADD NEW ORDER
+  // ==========================================
 
   const addOrder = async (orderData: {
     pickup: string;
@@ -117,10 +295,15 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     total: number;
     payment: "QRIS" | "Transfer";
   }): Promise<MoveOrder> => {
-    const userEmail = user?.email || "guest@movemate.id";
+    const userEmail =
+      user?.email || "guest@movemate.id";
+
     const key = getStorageKey(userEmail);
 
-    const randomSuffix = Math.floor(100 + Math.random() * 900);
+    const randomSuffix = Math.floor(
+      100 + Math.random() * 900
+    );
+
     const newOrder: MoveOrder = {
       id: `MM-${randomSuffix}`,
       pickup: orderData.pickup,
@@ -134,32 +317,52 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       price: orderData.total,
       payment: orderData.payment,
       status: "Dalam Perjalanan",
-      userEmail: userEmail,
+      userEmail,
       createdAt: new Date().toISOString(),
     };
 
-    const updated = [newOrder, ...orders];
-    setOrders(updated);
+    const updatedOrders = [
+      newOrder,
+      ...orders,
+    ];
+
+    // Simpan pesanan.
+    setOrders(updatedOrders);
 
     if (key) {
-      await AsyncStorage.setItem(key, JSON.stringify(updated));
+      await AsyncStorage.setItem(
+        key,
+        JSON.stringify(updatedOrders)
+      );
     }
 
-    // Also add a user-specific notification
+    // Simpan notifikasi di aplikasi.
     try {
-      const notifKey = `movemate_notif_${userEmail.toLowerCase()}`;
-      const existingNotif = await AsyncStorage.getItem(notifKey);
-      const notifList = existingNotif ? JSON.parse(existingNotif) : [];
-      notifList.unshift({
-        id: String(Date.now()),
-        title: "Pembayaran Berhasil",
-        text: `Pesanan ${newOrder.id} (${newOrder.vehicle}) berhasil dibuat dan sedang diproses.`,
-        time: "Baru saja",
-        userEmail: userEmail,
-      });
-      await AsyncStorage.setItem(notifKey, JSON.stringify(notifList));
-    } catch (e) {
-      console.error("Failed to save notification:", e);
+      const title = "Pesanan Berhasil Dibuat";
+
+      const message =
+        `Pesanan ${newOrder.id} (${newOrder.vehicle}) berhasil dibuat dan sedang diproses.`;
+
+      await saveUserNotification(
+        userEmail,
+        title,
+        message
+      );
+
+      // Tampilkan notifikasi perangkat.
+      await showDeviceNotification(
+        title,
+        message,
+        newOrder.id
+      );
+
+      // Getaran sukses.
+      await successHaptic();
+    } catch (error) {
+      console.error(
+        "Failed to create notification:",
+        error
+      );
     }
 
     return newOrder;
@@ -170,28 +373,87 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     status: OrderStatus,
     rating?: number,
     review?: string
-  ) => {
+  ): Promise<void> => {
     const key = getStorageKey(user?.email);
-    const updated = orders.map((o) => {
-      if (o.id === orderId) {
+
+    const previousOrder = orders.find(
+      (order) => order.id === orderId
+    );
+
+    const updatedOrders = orders.map((order) => {
+      if (order.id === orderId) {
         return {
-          ...o,
+          ...order,
           status,
           ...(rating !== undefined ? { rating } : {}),
           ...(review !== undefined ? { review } : {}),
         };
       }
-      return o;
+
+      return order;
     });
 
-    setOrders(updated);
+    // Simpan perubahan pesanan.
+    setOrders(updatedOrders);
+
     if (key) {
-      await AsyncStorage.setItem(key, JSON.stringify(updated));
+      await AsyncStorage.setItem(
+        key,
+        JSON.stringify(updatedOrders)
+      );
+    }
+
+    // Kirim notifikasi jika status benar-benar berubah.
+    if (
+      previousOrder &&
+      previousOrder.status !== status &&
+      user?.email
+    ) {
+      const title =
+        status === "Selesai"
+          ? "Pindahan Selesai"
+          : "Status Pesanan Diperbarui";
+
+      const message =
+        `Pesanan ${orderId} sekarang berstatus ${status}.`;
+
+      try {
+        await saveUserNotification(
+          user.email,
+          title,
+          message
+        );
+
+        await showDeviceNotification(
+          title,
+          message,
+          orderId
+        );
+
+        if (status === "Selesai") {
+          await successHaptic();
+        } else {
+          await warningHaptic();
+        }
+      } catch (error) {
+        console.error(
+          "Failed to update notification:",
+          error
+        );
+      }
     }
   };
 
-  const getOrderById = (orderId: string): MoveOrder | undefined => {
-    return orders.find((o) => o.id === orderId);
+  // ==========================================
+  // 8. GET ORDER BY ID
+  // ==========================================
+
+  const getOrderById = (
+    orderId: string
+  ): MoveOrder | undefined => {
+    return orders.find(
+      (order) => order.id === orderId
+    );
   };
 
   return (
@@ -211,8 +473,13 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useOrders() {
-  const ctx = useContext(OrderContext);
-  if (!ctx) throw new Error("useOrders must be used inside OrderProvider");
-  return ctx;
-}
+  const context = useContext(OrderContext);
 
+  if (!context) {
+    throw new Error(
+      "useOrders must be used inside OrderProvider"
+    );
+  }
+
+  return context;
+}

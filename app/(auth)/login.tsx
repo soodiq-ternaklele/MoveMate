@@ -58,8 +58,8 @@ export default function Login() {
   return (
     <View style={[common.screen, { padding: 24, justifyContent: "center" }]}>
       <Logo />
-      <Text style={{ fontSize: 28, fontWeight: "900", marginTop: 35, color: "#0F172A" }}>
-        Selamat datang 👋
+      <Text style={{ fontSize: 28, fontWeight: "900", marginTop: 35, color: "#15294f" }}>
+        Selamat datang 
       </Text>
       <Text style={common.subtitle}>Masuk untuk melanjutkan pemesanan jasa pindahan.</Text>
 
@@ -72,7 +72,7 @@ export default function Login() {
           marginTop: 14,
           padding: 10,
           borderRadius: 10,
-          backgroundColor: isConfigured ? "#F0FDF4" : "#FFFBEB",
+          backgroundColor: isConfigured ? "#ababab" : "#7c7b84",
         }}
       >
         <Ionicons
