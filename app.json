@@ -9,7 +9,9 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-location",
+      "expo-image-picker"
     ],
     "android": {
       "package": "com.movemate.app"

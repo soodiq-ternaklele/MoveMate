@@ -121,22 +121,6 @@ export default function Home() {
         ))}
       </View>
 
-      <Text style={[styles.sectionTitle, { marginTop: 25 }]}>Kenapa MoveMate?</Text>
-      {[
-        ["map-outline", "Pickup & tujuan jelas", "Tentukan lokasi dengan mudah."],
-        ["cash-outline", "Harga transparan", "Lihat estimasi sebelum pesan."],
-        ["shield-checkmark-outline", "Status real-time", "Pantau proses pindahan."],
-      ].map(([icon, title, desc]) => (
-        <View style={[common.card, styles.row]} key={title}>
-          <View style={{ backgroundColor: colors.softBlue, padding: 12, borderRadius: 13 }}>
-            <Ionicons name={icon as any} size={24} color={colors.primary} />
-          </View>
-          <View style={{ marginLeft: 13, flex: 1 }}>
-            <Text style={{ fontWeight: "800" }}>{title}</Text>
-            <Text style={styles.small}>{desc}</Text>
-          </View>
-        </View>
-      ))}
     </ScrollView>
   );
 }

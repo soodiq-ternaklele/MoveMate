@@ -1,6 +1,4 @@
--- CODELAB 5: tabel missions + Row Level Security (RLS)
--- Jalankan di Supabase Dashboard -> SQL Editor -> New query -> Run.
--- Aman dijalankan ulang (idempotent).
+
 
 create table if not exists public.missions (
   id uuid primary key default gen_random_uuid(),

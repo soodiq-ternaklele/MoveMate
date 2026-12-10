@@ -112,9 +112,8 @@ export default function MissionsScreen() {
 
     try {
       const created = await createMission({
-        userId: userId,
         title: cleanTitle,
-        rewardPoints: points,
+        rewardPoints: 150,
       });
       setMissions((prev) => prev.map((m) => (m.id === tempId ? created : m)));
     } catch (e) {

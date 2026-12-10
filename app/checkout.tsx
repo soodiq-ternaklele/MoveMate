@@ -1,9 +1,11 @@
 
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
+  Image,
   Pressable,
   ScrollView,
   Text,
@@ -28,6 +30,32 @@ export default function Checkout() {
   const [method, setMethod] = useState<"QRIS" | "Transfer">("QRIS");
   const [submitting, setSubmitting] = useState(false);
   const [createdOrderId, setCreatedOrderId] = useState("");
+
+  // --- Device Access: Expo Image Picker (dokumentasi foto barang) ---
+  const [itemPhoto, setItemPhoto] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const pickImage = async () => {
+    setPhotoError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.6,
+      });
+      if (result.canceled) {
+        return;
+      }
+      if (result.assets?.[0]) {
+        setItemPhoto(result.assets[0].uri);
+      } else {
+        setPhotoError("Tidak ada foto yang dipilih.");
+      }
+    } catch (err: any) {
+      setPhotoError(err.message || "Gagal mengakses galeri foto.");
+    }
+  };
 
   // Mencegah klik ganda sebelum React selesai memperbarui state.
   const submittingRef = useRef(false);
@@ -150,6 +178,40 @@ export default function Checkout() {
         <Text style={{ marginTop: 10 }}>
           🗓 {p.date || "Sesuai Jadwal"}
         </Text>
+      </View>
+
+      {/* Dokumentasi foto barang yang akan dipindahkan (Expo Image Picker) */}
+      <View style={[common.card, { marginTop: 16 }]}>
+        <Text style={styles.sectionTitle}>Foto Dokumen Barang</Text>
+        {itemPhoto ? (
+          <View style={{ marginTop: 10, alignItems: "center" }}>
+            <Image
+              source={{ uri: itemPhoto }}
+              style={{
+                width: 150,
+                height: 150,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            />
+            <Text style={{ marginTop: 6, ...styles.small }}>
+              Foto dokumen barang yang akan dipindahkan.
+            </Text>
+          </View>
+        ) : (
+          <Pressable
+            style={[common.button, { marginTop: 10, paddingVertical: 10, width: "70%" }]}
+            onPress={pickImage}
+          >
+            <Text style={common.buttonText}>Pilih Foto dari Galeri</Text>
+          </Pressable>
+        )}
+        {photoError && (
+          <Text style={{ marginTop: 6, fontSize: 12, color: colors.danger, textAlign: "center" }}>
+            {photoError}
+          </Text>
+        )}
       </View>
 
       <Text style={styles.sectionTitle}>Pilih pembayaran</Text>

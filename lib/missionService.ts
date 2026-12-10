@@ -16,15 +16,31 @@ export async function fetchMissions(): Promise<Mission[]> {
 
 /** INSERT - user_id diambil dari sesi Auth, bukan dari input pengguna. */
 export async function createMission(input: {
-  userId: string;
   title: string;
   rewardPoints: number;
 }): Promise<Mission> {
-  const { data, error } = await getSupabase()
+  const supabase = getSupabase();
+
+  // Mengambil pengguna yang sedang login
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw new Error(authError.message);
+  }
+
+  if (!user) {
+    throw new Error("Pengguna belum login.");
+  }
+
+  // Menyimpan data ke Supabase
+  const { data, error } = await supabase
     .from(TABLE)
     .insert([
       {
-        user_id: input.userId,
+        user_id: user.id,
         title: input.title,
         reward_points: input.rewardPoints,
         status: "pending",
@@ -33,8 +49,14 @@ export async function createMission(input: {
     .select()
     .single();
 
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error("Server tidak mengembalikan data misi baru.");
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Data misi gagal disimpan.");
+  }
+
   return data as Mission;
 }
 
