@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { common, colors, styles } from "@/constants/styles";
 import { useAuth } from "@/context/AuthContext";
 import { useOrders } from "@/context/OrderContext";
@@ -8,19 +9,26 @@ import { vehicles } from "@/data/mock";
 import WeatherCard from "@/components/WeatherCard";
 
 export default function Home() {
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { orders } = useOrders();
 
   const activeOrder = orders.find((o) => o.status !== "Selesai");
 
   return (
-    <ScrollView style={common.screen} contentContainerStyle={common.content}>
+    <ScrollView
+      style={common.screen}
+      contentContainerStyle={[
+        common.content,
+        { paddingTop: Math.max(insets.top, 12) + 12 },
+      ]}
+    >
       <View style={styles.between}>
         <View>
           <Text style={{ color: colors.muted }}>Halo,</Text>
-          <Text style={{ fontSize: 23, fontWeight: "900" }}>{user?.name || "Pengguna"} 👋</Text>
+          <Text style={{ fontSize: 23, fontWeight: "900" }}>{user?.name || "Pengguna"} Di MovFans</Text>
         </View>
-        <Pressable onPress={() => router.push("/notifications")}>
+        <Pressable onPress={() => router.push("/(tabs)/push")}>
           <Ionicons name="notifications-outline" size={27} color={colors.text} />
         </Pressable>
       </View>

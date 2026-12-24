@@ -56,15 +56,16 @@ export default function Register() {
         return;
       }
 
-      Alert.alert("Sukses", res.message, [
-        {
-          text: "OK",
-          onPress: () => {
-            // Bila email confirmation aktif, pengguna kembali ke login.
-            router.replace("/login");
+      if (res.message.includes("Verifikasi email")) {
+        Alert.alert("Sukses", res.message, [
+          {
+            text: "OK",
+            onPress: () => router.replace("/login"),
           },
-        },
-      ]);
+        ]);
+      } else {
+        router.replace("/(tabs)/home");
+      }
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,5 @@
 
 import { Ionicons } from "@expo/vector-icons";
-import BottomNav from "@/components/BottomNav";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
@@ -215,16 +214,6 @@ export default function Rating() {
           )}
         </View>
       </ScrollView>
-
-      <View
-        style={{
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          backgroundColor: "#FFFFFF",
-        }}
-      >
-        <BottomNav />
-      </View>
     </View>
   );
 }

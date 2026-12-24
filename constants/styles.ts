@@ -18,7 +18,7 @@ export const colors = {
 
 export const common = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 20, paddingBottom: 110 },
+  content: { padding: 20, paddingBottom: 124 },
   title: { fontSize: 26, fontWeight: "800", color: colors.text },
   subtitle: { fontSize: 14, color: colors.muted, marginTop: 4, lineHeight: 20 },
   card: {

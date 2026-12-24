@@ -1,6 +1,12 @@
 export type VehicleType = "Motor" | "Pickup" | "Van" | "Truk";
 
+export type AppRole = "user" | "admin";
+
+export type PaymentVerificationStatus = "pending" | "verified" | "rejected";
+
 export type OrderStatus =
+  | "Menunggu Verifikasi"
+  | "Pembayaran Ditolak"
   | "Menunggu Pembayaran"
   | "Pembayaran Berhasil"
   | "Driver Menuju Pickup"
@@ -8,11 +14,20 @@ export type OrderStatus =
   | "Dalam Perjalanan"
   | "Selesai";
 
+export interface TransferProof {
+  uri: string;
+  name: string;
+  mimeType?: string;
+  size?: number;
+  uploadedAt: string;
+}
+
 export interface User {
   id?: string;
   name: string;
   email: string;
   phone: string;
+  role?: AppRole;
 }
 
 export interface UserAccount {
@@ -27,6 +42,7 @@ export interface UserAccount {
 export interface AuthResponse {
   success: boolean;
   message: string;
+  role?: AppRole;
 }
 
 /* --- Modul 4: cloud mission (tabel Supabase `missions`) ---------------- */
@@ -68,6 +84,12 @@ export interface MoveOrder {
   price?: number;
   payment: "QRIS" | "Transfer";
   status: OrderStatus;
+  paymentStatus?: PaymentVerificationStatus;
+  transferProof?: TransferProof;
+  rejectionReason?: string;
+  verifiedAt?: string;
+  customerName?: string;
+  customerPushToken?: string;
   rating?: number;
   review?: string;
   userEmail: string;
@@ -80,4 +102,7 @@ export interface AppNotification {
   text: string;
   time: string;
   userEmail?: string;
+  data?: Record<string, unknown>;
+  origin?: "local" | "remote" | "simulated";
+  lifecycle?: "foreground" | "background" | "cold-start";
 }

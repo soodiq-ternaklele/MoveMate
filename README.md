@@ -123,3 +123,31 @@ npx expo start --go --clear
 - `Supabase URL: MODE SIMULASI` → file `.env` belum ada / belum diisi, lalu restart dengan `--clear`.
 - `new row violates row-level security policy` → pastikan SQL RLS sudah dijalankan dan `user_id` diisi dari sesi login.
 - Web: `SharedArrayBuffer` butuh header COEP/COOP — sudah diatur di `metro.config.js`.
+
+---
+
+# PENERAPAN MATERI MODUL 6 (Local & Push Notification)
+
+| Bagian | File utama | Implementasi |
+| --- | --- | --- |
+| A. Notifikasi lokal langsung & terjadwal (5%) | `lib/notifications.ts`, `context/NotificationContext.tsx`, `components/PushNotificationsScreen.tsx`, `context/OrderContext.tsx` | `scheduleNotificationAsync` dengan `trigger: null` (langsung: `"Pesanan berhasil dibuat."`) dan trigger `TIME_INTERVAL` 5 atau 10 detik (terjadwal: `"Pengingat jadwal pindahan Anda dimulai 10 detik lagi."`), daftar aktif via `getAllScheduledNotificationsAsync()`, batal via `cancelScheduledNotificationAsync(notificationId)` |
+| B. Pendaftaran push token (5%) | `lib/notifications.ts`, `context/NotificationContext.tsx`, `components/PushNotificationsScreen.tsx`, `app.json` | `Device.isDevice`, `requestPermissionsAsync()`, `setNotificationChannelAsync()` (channel `default` & `movemate-orders`), `expo-constants` (`projectId`), `getExpoPushTokenAsync({ projectId })`; token ditampilkan (`selectable`) + tombol **Salin ExponentPushToken** |
+| C. Uji push jarak jauh (10%) | `app/(tabs)/push.tsx`, `components/PushNotificationsScreen.tsx`, `context/NotificationContext.tsx` | Tab **Notifikasi**, tombol salin `ExponentPushToken[...]` untuk diuji dari Expo Push Tool di browser, dan pencatatan otomatis notifikasi masuk via `addNotificationReceivedListener` |
+| D. Penerimaan & perutean (15%) | `context/NotificationContext.tsx`, `components/NotificationRouter.tsx`, `app/_layout.tsx`, `app/tracking.tsx` | Membaca `data.type` & `data.orderId` (`{"type":"ORDER_UPDATE","orderId":"ORD-771"}`) → Detail Pesanan `/tracking?id=ORD-771`; menangani **Foreground**, **Background**, dan **Cold-start** secara akurat tanpa race condition |
+
+## Setup projectId EAS (wajib untuk push token)
+`getExpoPushTokenAsync()` membutuhkan `projectId`. Pilih salah satu:
+1. **app.json** — sudah terkonfigurasi di `expo.extra.eas.projectId`.
+2. **.env** — isi `EXPO_PUBLIC_EAS_PROJECT_ID=<project-id>` lalu restart `npx expo start --clear`.
+
+## Checklist demo Modul 6
+1. Buka tab **Notifikasi** (atau ikon lonceng di Beranda / **Profil → Pengaturan Notifikasi**).
+2. **A. Notifikasi lokal & terjadwal** → tekan *Notifikasi Pesanan* (`"Pesanan berhasil dibuat."`). Pilih `5 dtk` atau `10 dtk`, tekan *Ingatkan* (`"Pengingat jadwal pindahan Anda dimulai 10 detik lagi."`) → lihat hitung mundur di kartu **Pengingat Aktif** atau tekan *Batalkan*.
+3. **B. Push token** → jalankan di HP fisik → tekan *Izinkan Notifikasi* (layar izin onboarding muncul → izinkan dialog sistem) → `ExponentPushToken[...]` tampil di bagian **Perangkat Push Notification** → tekan *Salin*.
+4. **C. Remote push** → buka Expo Push Tool di browser komputer → tempel token → isi judul, isi pesan, dan data JSON (`{"orderId":"ORD-771","discount":99}`) → kirim → notifikasi masuk ke HP & muncul di daftar **Notifikasi**.
+5. **D. Perutean (Foreground, Background, Cold-start)** → kirim notifikasi dengan `{"type":"ORDER_UPDATE","orderId":"ORD-771"}` lalu ketuk notifikasinya pada kondisi aplikasi terbuka, di latar belakang, maupun ditutup total → langsung membuka halaman **Detail Pesanan** `#ORD-771`.
+
+## Catatan Expo Go vs Development Build
+- **Notifikasi lokal (A)** dan **perutean ketukan lokal (D)** berjalan di Expo Go (Android & iOS) serta preview browser (Web Notification API + banner in-app).
+- **Remote push (B/C)** di **Expo Go Android** sudah dihapus oleh Expo sejak SDK 53 (`expo-notifications` melempar error di Expo Go Android). Untuk menguji `ExponentPushToken` dan remote push di Android fisik, bangun Development Build (`eas build --profile development --platform android` atau `npx expo run:android`), atau uji di iOS fisik.
+- Channel Android `default` dan `movemate-orders` keduanya disiapkan dengan `AndroidImportance.MAX` sehingga notifikasi lokal (`trigger: null`) maupun remote push dari Expo Push Tool tampil sebagai heads-up banner lengkap dengan suara & getar.

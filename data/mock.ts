@@ -17,7 +17,24 @@ export const itemOptions: Item[] = [
 ];
 
 export const notifications = [
-  { id: "1", title: "Pembayaran berhasil", text: "Pesanan MM-001 sudah terbayar.", time: "10 menit lalu" },
-  { id: "2", title: "Driver menuju lokasi", text: "Budi sedang menuju titik pickup.", time: "25 menit lalu" },
-  { id: "3", title: "Promo MoveMate", text: "Diskon 10% untuk pindahan minggu ini.", time: "Kemarin" },
+  {
+    id: "1",
+    title: "Dalam Perjalanan",
+    text: "Pesanan #ORD-771 sedang dalam perjalanan! Pantau armada Anda di aplikasi.",
+    time: "2 mnt lalu",
+    data: { type: "ORDER_UPDATE", orderId: "ORD-771" },
+  },
+  {
+    id: "2",
+    title: "Driver Menuju Penjemputan",
+    text: "Armada Pickup untuk pesanan #MM-001 sedang menuju titik penjemputan.",
+    time: "25 mnt lalu",
+    data: { type: "ORDER_UPDATE", orderId: "MM-001" },
+  },
+  {
+    id: "3",
+    title: "Promo Pindahan Minggu Ini",
+    text: "Hemat biaya pindahan dengan voucher spesial dari MoveMate.",
+    time: "Kemarin",
+  },
 ];

@@ -1,10 +1,12 @@
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { common, colors, styles } from "@/constants/styles";
 import { useAuth } from "@/context/AuthContext";
 
 export default function Profile() {
+  const insets = useSafeAreaInsets();
   const { user, signOut, isConfigured } = useAuth();
 
   const keluar = async () => {
@@ -30,7 +32,13 @@ export default function Profile() {
   };
 
   return (
-    <ScrollView style={common.screen} contentContainerStyle={common.content}>
+    <ScrollView
+      style={common.screen}
+      contentContainerStyle={[
+        common.content,
+        { paddingTop: Math.max(insets.top, 12) + 12 },
+      ]}
+    >
       <Text style={common.title}>Profil</Text>
 
       <View style={[common.card, { marginTop: 20, alignItems: "center" }]}>
@@ -57,6 +65,15 @@ export default function Profile() {
           {isConfigured ? "● Supabase Auth & RLS aktif" : "● Mode simulasi (lokal)"}
         </Text>
       </View>
+
+      <Pressable onPress={() => router.push("/(tabs)/push")} style={[common.card, styles.row]}>
+        <Ionicons name="notifications-outline" size={22} color={colors.primary} />
+        <View style={{ marginLeft: 12, flex: 1 }}>
+          <Text style={{ fontWeight: "800" }}>Pengaturan Notifikasi</Text>
+          <Text style={styles.small}>Izin notifikasi, pengingat jadwal & token perangkat</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      </Pressable>
 
       {/* Modul 4: demo Codelab 1 & 5 */}
       <Pressable onPress={() => router.push("/secure-vault")} style={[common.card, styles.row]}>

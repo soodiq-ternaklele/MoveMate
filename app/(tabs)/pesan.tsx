@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -10,6 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker, {
   DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
@@ -19,6 +21,10 @@ import { common, colors, styles } from "@/constants/styles";
 import { itemOptions, vehicles } from "@/data/mock";
 import { Item, VehicleType } from "@/types";
 import MapPicker, { type MapPoint } from "@/components/mapPicker";
+import {
+  getCurrentDeviceLocation,
+  saveRecentLocation,
+} from "@/services/locationService";
 
 type MapTarget = "pickup" | "destination";
 type PickerMode = "date" | "time";
@@ -66,8 +72,10 @@ function hapticSelection() {
 }
 
 export default function Pesan() {
+  const insets = useSafeAreaInsets();
   const [pickup, setPickup] = useState<MapPoint | null>(null);
   const [destination, setDestination] = useState<MapPoint | null>(null);
+  const [locatingPickup, setLocatingPickup] = useState(false);
 
   const [vehicle, setVehicle] = useState<VehicleType>("Pickup");
   const [schedule, setSchedule] = useState<Date>(getInitialSchedule);
@@ -102,6 +110,30 @@ export default function Pesan() {
     hapticSelection();
     setMapTarget(target);
     setMapVisible(true);
+  };
+
+  const useCurrentPickupLocation = async () => {
+    if (locatingPickup) return;
+    hapticSelection();
+    setLocatingPickup(true);
+    setFormError("");
+    try {
+      const res = await getCurrentDeviceLocation();
+      if (!res.ok) {
+        setFormError(res.message);
+        return;
+      }
+      setPickup(res.point);
+      await saveRecentLocation(res.point);
+    } finally {
+      setLocatingPickup(false);
+    }
+  };
+
+  const swapLocations = () => {
+    hapticSelection();
+    setPickup(destination);
+    setDestination(pickup);
   };
 
   const confirmMapLocation = (point: MapPoint) => {
@@ -264,7 +296,10 @@ export default function Pesan() {
     <>
       <ScrollView
         style={common.screen}
-        contentContainerStyle={common.content}
+        contentContainerStyle={[
+          common.content,
+          { paddingTop: Math.max(insets.top, 12) + 12 },
+        ]}
       >
         <Text style={common.title}>Pesan Pindahan</Text>
 
@@ -272,95 +307,193 @@ export default function Pesan() {
           Atur detail pindahanmu dalam satu layar.
         </Text>
 
-        {/* 1. LOKASI */}
+        {/* 1. LOKASI (Gaya Grab / Gojek) */}
         <Text style={[styles.sectionTitle, { marginTop: 22 }]}>
           1. Lokasi Penjemputan & Tujuan
         </Text>
 
         <View style={common.card}>
-          <Text style={{ fontWeight: "900" }}>
-            📍 Lokasi Penjemputan
-          </Text>
-
-          <Pressable
-            onPress={() => openMap("pickup")}
-            style={{
-              borderWidth: 1,
-              borderColor: pickup ? colors.primary : colors.border,
-              borderRadius: 12,
-              padding: 14,
-              marginTop: 10,
-              flexDirection: "row",
-              alignItems: "center",
-            }}
-          >
-            <Ionicons
-              name="location"
-              size={24}
-              color={colors.primary}
-            />
-
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={{ fontWeight: "800" }}>
-                {pickup?.address || "Pilih lokasi penjemputan"}
-              </Text>
-
-              <Text style={styles.small}>
-                {pickup
-                  ? "Lokasi berhasil dipilih"
-                  : "Ketuk untuk membuka Google Maps"}
-              </Text>
+          <View style={{ flexDirection: "row", alignItems: "stretch" }}>
+            {/* Garis rute titik jemput -> tujuan */}
+            <View
+              style={{
+                width: 24,
+                alignItems: "center",
+                paddingTop: 18,
+                paddingBottom: 18,
+              }}
+            >
+              <View
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: 6,
+                  backgroundColor: "#10B981",
+                  borderWidth: 2,
+                  borderColor: "#D1FAE5",
+                }}
+              />
+              <View
+                style={{
+                  width: 2,
+                  flex: 1,
+                  backgroundColor: "#CBD5E1",
+                  marginVertical: 6,
+                }}
+              />
+              <Ionicons name="location" size={16} color="#EF4444" />
             </View>
 
-            <Ionicons
-              name="map-outline"
-              size={22}
-              color={colors.primary}
-            />
-          </Pressable>
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              {/* Input Lokasi Penjemputan */}
+              <Pressable
+                onPress={() => openMap("pickup")}
+                style={{
+                  borderWidth: 1,
+                  borderColor: pickup ? "#10B981" : colors.border,
+                  backgroundColor: pickup ? "#F0FDF4" : "#F8FAFC",
+                  borderRadius: 12,
+                  padding: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#059669" }}>
+                    Lokasi Penjemputan
+                  </Text>
+                  <Text
+                    style={{
+                      fontWeight: "800",
+                      fontSize: 14,
+                      color: pickup ? "#0F172A" : "#64748B",
+                      marginTop: 2,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {pickup?.title || pickup?.address || "Cari lokasi penjemputan..."}
+                  </Text>
+                  <Text style={[styles.small, { marginTop: 2 }]} numberOfLines={2}>
+                    {pickup
+                      ? pickup.subtitle || pickup.address
+                      : "Ketik nama tempat atau pilih lewat peta"}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="search-outline"
+                  size={20}
+                  color={pickup ? "#059669" : colors.muted}
+                />
+              </Pressable>
 
-          <Text style={{ fontWeight: "900", marginTop: 22 }}>
-            🎯 Lokasi Tujuan
-          </Text>
+              {/* Tombol Cepat: Lokasi Terkini untuk Lokasi Jemput */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginTop: 8,
+                  marginBottom: 10,
+                }}
+              >
+                <Pressable
+                  onPress={() => void useCurrentPickupLocation()}
+                  disabled={locatingPickup}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    backgroundColor: "#ECFDF5",
+                    borderWidth: 1,
+                    borderColor: "#A7F3D0",
+                    borderRadius: 999,
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    gap: 6,
+                  }}
+                >
+                  {locatingPickup ? (
+                    <ActivityIndicator size="small" color="#059669" />
+                  ) : (
+                    <Ionicons name="locate" size={14} color="#059669" />
+                  )}
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "800",
+                      color: "#059669",
+                    }}
+                  >
+                    {locatingPickup ? "Mendeteksi lokasi..." : "Lokasi Saat Ini"}
+                  </Text>
+                </Pressable>
 
-          <Pressable
-            onPress={() => openMap("destination")}
-            style={{
-              borderWidth: 1,
-              borderColor: destination
-                ? colors.primary
-                : colors.border,
-              borderRadius: 12,
-              padding: 14,
-              marginTop: 10,
-              flexDirection: "row",
-              alignItems: "center",
-            }}
-          >
-            <Ionicons
-              name="navigate"
-              size={24}
-              color={colors.primary}
-            />
+                {(pickup || destination) && (
+                  <Pressable
+                    onPress={swapLocations}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      gap: 4,
+                    }}
+                  >
+                    <Ionicons name="swap-vertical" size={15} color={colors.primary} />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: colors.primary,
+                      }}
+                    >
+                      Tukar
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
 
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={{ fontWeight: "800" }}>
-                {destination?.address || "Pilih lokasi tujuan"}
-              </Text>
-
-              <Text style={styles.small}>
-                {destination
-                  ? "Lokasi berhasil dipilih"
-                  : "Ketuk untuk membuka Google Maps"}
-              </Text>
+              {/* Input Lokasi Tujuan */}
+              <Pressable
+                onPress={() => openMap("destination")}
+                style={{
+                  borderWidth: 1,
+                  borderColor: destination ? colors.primary : colors.border,
+                  backgroundColor: destination ? "#EFF6FF" : "#F8FAFC",
+                  borderRadius: 12,
+                  padding: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#DC2626" }}>
+                    Lokasi Tujuan
+                  </Text>
+                  <Text
+                    style={{
+                      fontWeight: "800",
+                      fontSize: 14,
+                      color: destination ? "#0F172A" : "#64748B",
+                      marginTop: 2,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {destination?.title || destination?.address || "Mau pindahan ke mana?"}
+                  </Text>
+                  <Text style={[styles.small, { marginTop: 2 }]} numberOfLines={2}>
+                    {destination
+                      ? destination.subtitle || destination.address
+                      : "Ketik nama tempat, jalan, atau pilih di peta"}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="search-outline"
+                  size={20}
+                  color={destination ? colors.primary : colors.muted}
+                />
+              </Pressable>
             </View>
-
-            <Ionicons
-              name="map-outline"
-              size={22}
-              color={colors.primary}
-            />
-          </Pressable>
+          </View>
         </View>
 
         {/* 2. KENDARAAN */}
@@ -688,6 +821,7 @@ export default function Pesan() {
 
       <MapPicker
         visible={mapVisible}
+        mode={mapTarget}
         title={
           mapTarget === "pickup"
             ? "Pilih Lokasi Penjemputan"
