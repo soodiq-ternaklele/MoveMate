@@ -279,10 +279,12 @@ export default function BottomNav() {
         );
       }}
     >
+      {/* Urutan sesuai sortRoutesWithInitial Expo Router 58 (panjang nama rute) agar tidak memicu ROUTE_NAMES_CHANGED;
+          urutan tampilan tombol navbar tetap mengikuti MOVEMATE_NAV_ITEMS di atas. */}
       <Tabs.Screen name="home" options={{ title: "Beranda" }} />
+      <Tabs.Screen name="push" options={{ title: "Notifikasi" }} />
       <Tabs.Screen name="pesan" options={{ title: "Pesan" }} />
       <Tabs.Screen name="orders" options={{ title: "Pesanan" }} />
-      <Tabs.Screen name="push" options={{ title: "Notifikasi" }} />
       <Tabs.Screen name="profile" options={{ title: "Profil" }} />
     </Tabs>
   );

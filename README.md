@@ -151,3 +151,173 @@ npx expo start --go --clear
 - **Notifikasi lokal (A)** dan **perutean ketukan lokal (D)** berjalan di Expo Go (Android & iOS) serta preview browser (Web Notification API + banner in-app).
 - **Remote push (B/C)** di **Expo Go Android** sudah dihapus oleh Expo sejak SDK 53 (`expo-notifications` melempar error di Expo Go Android). Untuk menguji `ExponentPushToken` dan remote push di Android fisik, bangun Development Build (`eas build --profile development --platform android` atau `npx expo run:android`), atau uji di iOS fisik.
 - Channel Android `default` dan `movemate-orders` keduanya disiapkan dengan `AndroidImportance.MAX` sehingga notifikasi lokal (`trigger: null`) maupun remote push dari Expo Push Tool tampil sebagai heads-up banner lengkap dengan suara & getar.
+
+---
+
+# PANDUAN LIVE CODE MODUL 6 — DAILY REMINDER (VERSI RINGKAS)
+
+Cukup ubah 2 file lama + buat 1 file baru (). Tidak perlu install library baru dan tidak perlu mengubah `_layout.tsx` atau `NotificationRouter.tsx`.
+
+## 1. Edit `lib/notifications.ts`
+
+1) **Baris ~26** (tepat di bawah `export const NOTIFICATION_CHANNEL_ID = ...`):
+```ts
+export const DAILY_REMINDER_CHANNEL_ID = "movemate-daily-reminder";
+export const DAILY_REMINDER_ID = "movemate-daily-reminder-fixed";
+```
+
+2) **Baris ~378** (di dalam fungsi `ensureAndroidChannels()`, setelah blok `ARRIVED_CHANNEL_ID` dan **sebelum** `androidChannelsReady = true;`):
+```ts
+await Notifications.setNotificationChannelAsync(DAILY_REMINDER_CHANNEL_ID, {
+  name: "Pengingat Harian",
+  ...highPriorityConfig,
+});
+```
+*(Boleh juga tepat setelah `const highPriorityConfig = { ... };`, selama masih di dalam `ensureAndroidChannels()` dan sebelum `return true;` — yang penting **bukan** di luar fungsi di bawah nama konstanta channel.)*
+
+3) **Baris ~965** (di dalam fungsi `resolveNotificationRoute()`, tepat setelah blok `if (rawType === "ORDERS" || rawType === "ORDER_LIST") { ... }`):
+```ts
+if (rawType === "DAILY_REMINDER" && !orderId) {
+  return { pathname: "/(tabs)/orders" };
+}
+```
+*(Kalau ada `orderId`, otomatis masuk ke `/tracking?id=...`.)*
+
+---
+
+## 2. Buat File Baru `app/daily-reminder.tsx`
+
+```tsx
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { colors, common, styles } from "@/constants/styles";
+import { useOrders } from "@/context/OrderContext";
+import {
+  DAILY_REMINDER_CHANNEL_ID,
+  DAILY_REMINDER_ID,
+  ensureAndroidChannels,
+  requestNotificationPermission,
+} from "@/lib/notifications";
+
+const KEY = "movemate_daily_reminder";
+
+export default function DailyReminder() {
+  const { orders } = useOrders();
+  const activeOrder = orders.find((o) => o.status !== "Selesai");
+
+  const [enabled, setEnabled] = useState(false);
+  const [hour, setHour] = useState("08");
+  const [minute, setMinute] = useState("00");
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY).then((val) => {
+      if (!val) return;
+      const saved = JSON.parse(val);
+      setEnabled(Boolean(saved.enabled));
+      setHour(String(saved.hour ?? "08"));
+      setMinute(String(saved.minute ?? "00"));
+    });
+  }, []);
+
+  const updateReminder = async (active: boolean) => {
+    const h = Math.min(23, Math.max(0, Number(hour) || 0));
+    const m = Math.min(59, Math.max(0, Number(minute) || 0));
+
+    await Notifications.cancelScheduledNotificationAsync(DAILY_REMINDER_ID).catch(() => {});
+
+    if (active) {
+      await requestNotificationPermission();
+      await ensureAndroidChannels();
+      await Notifications.scheduleNotificationAsync({
+        identifier: DAILY_REMINDER_ID,
+        content: {
+          title: "Pengingat Pindahan",
+          body: activeOrder
+            ? `Cek pesanan #${activeOrder.id} (${activeOrder.status})`
+            : "Cek jadwal pindahan MoveMate hari ini.",
+          sound: true,
+          data: {
+            type: "DAILY_REMINDER",
+            ...(activeOrder ? { orderId: activeOrder.id } : {}),
+          },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DAILY,
+          hour: h,
+          minute: m,
+          channelId: DAILY_REMINDER_CHANNEL_ID,
+        },
+      });
+    }
+
+    await AsyncStorage.setItem(KEY, JSON.stringify({ enabled: active, hour, minute }));
+    setEnabled(active);
+    Alert.alert("Info", active ? `Aktif jam ${h}:${m}` : "Pengingat dimatikan");
+  };
+
+  return (
+    <ScrollView style={common.screen} contentContainerStyle={[common.content, { paddingTop: 48 }]}>
+      <Pressable onPress={() => router.back()}>
+        <Text style={{ color: colors.primary, fontWeight: "700", marginBottom: 12 }}>← Kembali</Text>
+      </Pressable>
+      <Text style={common.title}>Pengingat Harian</Text>
+
+      <View style={[common.card, styles.between, { marginTop: 16 }]}>
+        <Text style={{ fontWeight: "700" }}>Aktifkan Notifikasi Harian</Text>
+        <Switch value={enabled} onValueChange={updateReminder} />
+      </View>
+
+      <View style={common.card}>
+        <Text style={{ fontWeight: "700" }}>Jam (0-23)</Text>
+        <TextInput
+          style={common.input}
+          keyboardType="number-pad"
+          value={hour}
+          onChangeText={setHour}
+        />
+
+        <Text style={{ fontWeight: "700", marginTop: 12 }}>Menit (0-59)</Text>
+        <TextInput
+          style={common.input}
+          keyboardType="number-pad"
+          value={minute}
+          onChangeText={setMinute}
+        />
+
+        <Pressable onPress={() => updateReminder(true)} style={[common.button, { marginTop: 16 }]}>
+          <Text style={common.buttonText}>Simpan Jadwal</Text>
+        </Pressable>
+      </View>
+
+      <Text style={styles.small}>
+        {activeOrder ? `Pesanan aktif: #${activeOrder.id}` : "Belum ada pesanan aktif"}
+      </Text>
+    </ScrollView>
+  );
+}
+```
+
+---
+
+## 3. Edit `app/(tabs)/profile.tsx`
+
+Tambahkan di bawah menu **Pengaturan Notifikasi**:
+```tsx
+<Pressable onPress={() => router.push("/daily-reminder")} style={[common.card, styles.row]}>
+  <Ionicons name="alarm-outline" size={22} color={colors.primary} />
+  <Text style={{ fontWeight: "800", marginLeft: 12, flex: 1 }}>Pengingat Harian</Text>
+  <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+</Pressable>
+```
+
+---
+
+## Cara Demo ke Aslab
+1. Buka **Profil → Pengingat Harian**, isi jam & menit (misal 1–2 menit dari jam sekarang), lalu klik **Simpan Jadwal**.
+2. Keluar halaman lalu masuk lagi → status Switch dan jam tetap tersimpan (`AsyncStorage`).
+3. Ubah jam lalu simpan lagi → tidak dobel karena pakai `DAILY_REMINDER_ID` tetap.
+4. Saat notifikasi muncul, ketuk → otomatis masuk `/tracking` (jika ada pesanan aktif) atau `/(tabs)/orders`.
+5. Matikan Switch → jadwal dibatalkan dan tersimpan nonaktif.

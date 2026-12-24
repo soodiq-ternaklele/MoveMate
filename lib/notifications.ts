@@ -23,6 +23,9 @@ export const LOADING_CHANNEL_ID = "movemate-loading-v4";
 export const DELIVERY_CHANNEL_ID = "movemate-delivery-v4";
 export const ARRIVED_CHANNEL_ID = "movemate-arrived-v4";
 export const NOTIFICATION_CHANNEL_ID = HEADS_UP_CHANNEL_ID;
+//Tambah
+export const DAILY_REMINDER_CHANNEL_ID = "movemate-daily-reminder";
+export const DAILY_REMINDER_ID = "movemate-daily-reminder-fixed";
 
 export type NotificationData = Record<string, unknown>;
 export type NotificationLifecycle = "foreground" | "background" | "cold-start";
@@ -340,7 +343,6 @@ export async function ensureAndroidChannels(): Promise<boolean> {
     ...highPriorityConfig,
   });
 
-  // Channel MAX terpisah per tahapan agar setiap pembaruan (Verifikasi TF, Menuju Pickup,
   // Barang Diangkut, Dalam Perjalanan, Sampai) selalu memicu heads-up pop-up tanpa cooldown.
   await Notifications.setNotificationChannelAsync(PAYMENT_CHANNEL_ID, {
     name: "Verifikasi Pembayaran",
@@ -371,7 +373,7 @@ export async function ensureAndroidChannels(): Promise<boolean> {
     description: "Notifikasi saat barang pindahan telah sampai di lokasi tujuan.",
     ...highPriorityConfig,
   });
-
+  //Tambah 
   androidChannelsReady = true;
   return true;
 }
